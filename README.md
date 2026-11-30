@@ -61,11 +61,11 @@ Sem build, sem npm: o GitHub Pages serve os arquivos direto, igual ao app de or�
 - **Não incluído:** aviso push no celular às 06:00 (precisa de servidor de push e testes em aparelhos).
 
 ## Pontos e prêmios (v7)
-- **Pontos = XP ganho.** O funcionário gasta pontos em prêmios; o **nível não cai** (ele é baseado no total ganho).
+- **Pontos são separados do XP.** Cada tarefa vale os pontos que o **admin define** (ao criar, editar ou na rotina). Quando o admin valida, **cada responsável recebe exatamente esses pontos** (nota, tempo e sequência não mexem neles; tarefa sem pontos rende 0). O XP continua só para nível e ranking e **não é usado nos prêmios**.
 - **Admin** (aba Prêmios): cria prêmios com preço em pontos, estoque (vazio = ilimitado) e limite por funcionário por mês; pausa, edita e exclui; vê os pedidos e marca **Entregue** ou **Recusar** (a recusa devolve os pontos e o estoque). Vê também o saldo de cada funcionário.
 - **Funcionário** (aba Prêmios): vê os pontos disponíveis, os prêmios com barra de progresso, resgata quando tem pontos e acompanha os pedidos (pode cancelar enquanto aguardando). Extrato com ganhos e gastos.
 - Ao resgatar, o admin recebe um aviso com o nome, o prêmio e o custo; o funcionário é avisado da entrega ou da recusa.
-- Os pontos de um pedido aguardando ou entregue ficam reservados; não dá para gastar o mesmo ponto duas vezes. Excluir um prêmio mantém o histórico dos pedidos.
+- Em tarefa com vários responsáveis, cada um recebe os pontos completos da tarefa. Os pontos de um pedido aguardando ou entregue ficam reservados; não dá para gastar o mesmo ponto duas vezes. Excluir um prêmio mantém o histórico dos pedidos.
 
 ## O que fica salvo
 Tudo no Supabase: tarefas, atribuições, progresso, comentários, impedimentos, avisos, XP (com nota/tempo/fatores) e atividade. Nada fica só no celular.

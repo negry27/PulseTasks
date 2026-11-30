@@ -80,7 +80,7 @@ const avg = t => t.task_assignees.length ? Math.round(t.task_assignees.reduce((s
 const card = t => {
   const late = t.due_date && t.due_date < today() && t.status !== 'concluida';
   return `<article class="card" data-a="open" data-v="${t.id}"><div class="row"><b>${esc(t.title)}</b><span class="chip p-${t.priority}">${PR[t.priority]}</span></div>
-  <div class="mut">${ST[t.status]}${t.validated ? ` · ✔ validada (nota ${t.rating}/5)` : ''}${t.returned_count ? ` · ↩ devolvida ${t.returned_count}×` : ''}${t.routine_id ? ' · 🔁 rotina' : ''} · prazo ${fmtDate(t.due_date)}${t.estimated_minutes ? ` · ⏱ ${t.estimated_minutes} min` : ''}${late ? ' <span class="late">atrasada</span>' : ''}</div>
+  <div class="mut">${ST[t.status]}${t.validated ? ` · ✔ validada (nota ${t.rating}/5)` : ''}${t.returned_count ? ` · ↩ devolvida ${t.returned_count}×` : ''}${t.routine_id ? ' · 🔁 rotina' : ''} · prazo ${fmtDate(t.due_date)}${t.estimated_minutes ? ` · ⏱ ${t.estimated_minutes} min` : ''}${t.points ? ` · 🏅 ${t.points} pts` : ''}${late ? ' <span class="late">atrasada</span>' : ''}</div>
   <div class="bar"><i style="width:${avg(t)}%"></i></div>
   <div class="mut">${me.role === 'admin' ? `${t.task_assignees.length ? t.task_assignees.map(a => who(a.user_id)).join(', ') : 'Sem responsável'} · ${avg(t)}%` : `Meu progresso: ${avg(t)}%`}</div></article>`;
 };
@@ -103,7 +103,7 @@ function viewTasks() {
 function openNew() {
   closeModal();
   const m = document.createElement('div'); m.id = 'modal'; m.className = 'modal';
-  m.innerHTML = `<form data-f="new" class="card"><h2>Nova tarefa</h2><input name="title" placeholder="Título" required maxlength="140"><textarea name="description" placeholder="Descrição (opcional)" maxlength="2000"></textarea><div class="row"><select name="priority" style="width:auto">${opts(PR, 'media')}</select><input type="date" name="due_date" style="width:auto"></div><input type="number" name="est" min="5" max="1440" placeholder="Tempo estimado em minutos (opcional)"><p class="mut">Nasce sem responsável; atribua depois. O XP depende do tempo gasto e da nota do admin.</p><div class="row"><button type="button" class="ghost" data-a="closeModal">Cancelar</button><button class="gold">Criar</button></div></form>`;
+  m.innerHTML = `<form data-f="new" class="card"><h2>Nova tarefa</h2><input name="title" placeholder="Título" required maxlength="140"><textarea name="description" placeholder="Descrição (opcional)" maxlength="2000"></textarea><div class="row"><select name="priority" style="width:auto">${opts(PR, 'media')}</select><input type="date" name="due_date" style="width:auto"></div><input type="number" name="est" min="5" max="1440" placeholder="Tempo estimado em minutos (opcional)"><input type="number" name="pts" min="0" max="100000" placeholder="Pontos desta tarefa (para trocar por prêmios)"><p class="mut">Nasce sem responsável; atribua depois. Os pontos são os que você definir; o XP (nível) depende do tempo e da sua nota.</p><div class="row"><button type="button" class="ghost" data-a="closeModal">Cancelar</button><button class="gold">Criar</button></div></form>`;
   document.body.appendChild(m);
   m.querySelector('input').focus();
 }
@@ -117,7 +117,7 @@ function viewAssign() {
     return data.sort((a, b) => (a.task_assignees.length ? 1 : 0) - (b.task_assignees.length ? 1 : 0));
   }, data => {
     const n = data.filter(t => !t.task_assignees.length).length;
-    shell(`<h2>Atribuir tarefas</h2><p class="mut">${n} sem responsável. Marque uma ou mais pessoas e salve.</p>` + (data.map(t => `<form data-f="assign" data-v="${t.id}" class="card"><div class="row"><b>${esc(t.title)}</b><span class="chip p-${t.priority}">${PR[t.priority]}</span></div><div class="mut">${ST[t.status]} · prazo ${fmtDate(t.due_date)}${t.estimated_minutes ? ` · ⏱ ${t.estimated_minutes} min` : ''}</div>${staff().map(p => `<label class="chk"><input type="checkbox" name="as" value="${p.id}" ${t.task_assignees.some(x => x.user_id === p.id) ? 'checked' : ''}>${esc(p.name)}</label>`).join('') || '<p class="mut">Crie usuários na aba Admin.</p>'}<button class="gold">Salvar responsáveis</button></form>`).join('') || '<p class="mut">Nenhuma tarefa para atribuir.</p>'));
+    shell(`<h2>Atribuir tarefas</h2><p class="mut">${n} sem responsável. Marque uma ou mais pessoas e salve.</p>` + (data.map(t => `<form data-f="assign" data-v="${t.id}" class="card"><div class="row"><b>${esc(t.title)}</b><span class="chip p-${t.priority}">${PR[t.priority]}</span></div><div class="mut">${ST[t.status]} · prazo ${fmtDate(t.due_date)}${t.estimated_minutes ? ` · ⏱ ${t.estimated_minutes} min` : ''}${t.points ? ` · 🏅 ${t.points} pts` : ''}</div>${staff().map(p => `<label class="chk"><input type="checkbox" name="as" value="${p.id}" ${t.task_assignees.some(x => x.user_id === p.id) ? 'checked' : ''}>${esc(p.name)}</label>`).join('') || '<p class="mut">Crie usuários na aba Admin.</p>'}<button class="gold">Salvar responsáveis</button></form>`).join('') || '<p class="mut">Nenhuma tarefa para atribuir.</p>'));
   });
 }
 
@@ -143,13 +143,13 @@ function viewDetail(id) {
     const canPhoto = !adm && !lock && ['andamento', 'bloqueada'].includes(k.status) && files.length < 6;
     shell(`<button class="ghost" data-a="tab" data-v="tasks">← Voltar</button>
   <section class="card"><h2>${esc(k.title)}</h2><p>${esc(k.description) || '<span class="mut">Sem descrição</span>'}</p>
-  <div class="mut">Criada por ${who(k.created_by)} · prazo ${fmtDate(k.due_date)}${k.estimated_minutes ? ` · ⏱ estimado ${k.estimated_minutes} min` : ''}${k.routine_id ? ' · 🔁 rotina' : ''}${k.returned_count ? ` · ↩ devolvida ${k.returned_count}×` : ''} · <span class="chip p-${k.priority}">${PR[k.priority]}</span></div>
+  <div class="mut">Criada por ${who(k.created_by)} · prazo ${fmtDate(k.due_date)}${k.estimated_minutes ? ` · ⏱ estimado ${k.estimated_minutes} min` : ''}${k.points ? ` · 🏅 ${k.points} pts` : ''}${k.routine_id ? ' · 🔁 rotina' : ''}${k.returned_count ? ` · ↩ devolvida ${k.returned_count}×` : ''} · <span class="chip p-${k.priority}">${PR[k.priority]}</span></div>
   ${adm ? `<label>Status <select data-c="status" data-v="${k.id}" ${lock ? 'disabled' : ''}>${opts(ST, k.status)}</select></label>` : `<p>Status: <b>${ST[k.status]}</b></p>${lock ? '' : k.status === 'pendente' ? `<button class="gold" data-a="start" data-v="${k.id}">▶ Iniciar tarefa</button>` : k.status === 'andamento' ? (mine?.progress === 100 ? '<p class="ok">✔ Você concluiu a sua parte. Aguardando os outros responsáveis.</p>' : `<button class="gold" data-a="finish" data-v="${k.id}">✔ Concluir tarefa</button>`) : k.status === 'bloqueada' ? `<button class="gold" data-a="resume" data-v="${k.id}">▶ Retomar tarefa</button>` : '<p class="mut">Concluída. Aguardando a validação do admin.</p>'}`}
   ${k.validated ? `<p class="ok">✔ Validada por ${who(k.validated_by)} em ${fmtDT(k.validated_at)} · nota ${k.rating}/5</p>` : ''}
-  ${adm && k.status === 'concluida' && !k.validated ? `<div class="valid"><label>Nota do admin (qualidade)<select name="rating">${[5, 4, 3, 2, 1].map(n => `<option value="${n}" ${n === 3 ? 'selected' : ''}>${n} ${'★'.repeat(n)}</option>`).join('')}</select></label><button class="gold" data-a="validate" data-v="${k.id}">Aprovar e validar (+XP)</button> <button class="danger" data-a="return" data-v="${k.id}">↩ Devolver para refazer</button></div>` : ''}
+  ${adm && k.status === 'concluida' && !k.validated ? `<div class="valid"><label>Nota do admin (qualidade)<select name="rating">${[5, 4, 3, 2, 1].map(n => `<option value="${n}" ${n === 3 ? 'selected' : ''}>${n} ${'★'.repeat(n)}</option>`).join('')}</select></label><button class="gold" data-a="validate" data-v="${k.id}">Aprovar e validar (+XP${k.points ? `, +${k.points} pontos` : ''})</button> <button class="danger" data-a="return" data-v="${k.id}">↩ Devolver para refazer</button></div>` : ''}
   ${adm && !lock ? `<button class="ghost" data-a="edit" data-v="${k.id}">✏ Editar tarefa</button>` : ''}
   ${adm ? `<button class="danger" data-a="del" data-v="${k.id}">Excluir tarefa</button>` : ''}</section>
-  ${adm && editId === k.id && !lock ? `<form data-f="edit" data-v="${k.id}" class="card"><h3>Editar tarefa</h3><input name="title" value="${esc(k.title)}" required maxlength="140"><textarea name="description" maxlength="2000">${esc(k.description)}</textarea><div class="row"><select name="priority" style="width:auto">${opts(PR, k.priority)}</select><input type="date" name="due_date" value="${esc(k.due_date)}" style="width:auto"></div><input type="number" name="est" min="5" max="1440" value="${esc(k.estimated_minutes)}" placeholder="Tempo estimado em minutos"><div class="row"><button type="button" class="ghost" data-a="editcancel">Cancelar</button><button class="gold">Salvar</button></div></form>` : ''}
+  ${adm && editId === k.id && !lock ? `<form data-f="edit" data-v="${k.id}" class="card"><h3>Editar tarefa</h3><input name="title" value="${esc(k.title)}" required maxlength="140"><textarea name="description" maxlength="2000">${esc(k.description)}</textarea><div class="row"><select name="priority" style="width:auto">${opts(PR, k.priority)}</select><input type="date" name="due_date" value="${esc(k.due_date)}" style="width:auto"></div><input type="number" name="est" min="5" max="1440" value="${esc(k.estimated_minutes)}" placeholder="Tempo estimado em minutos"><input type="number" name="pts" min="0" max="100000" value="${esc(k.points)}" placeholder="Pontos desta tarefa"><div class="row"><button type="button" class="ghost" data-a="editcancel">Cancelar</button><button class="gold">Salvar</button></div></form>` : ''}
   <section class="card"><h3>${adm ? `Responsáveis · progresso coletivo ${coll}%` : 'Meu progresso'}</h3>
   ${adm ? (as.map(x => `<div class="row"><span>${who(x.user_id)}</span><b>${x.progress}%</b></div>`).join('') || '<p class="mut">Ninguém atribuído.</p>') : (mine ? `<div class="row"><span>Andamento</span><b>${mine.progress}%</b></div>` : '')}
   ${mine && !lock && k.status === 'andamento' ? `<label>Ajustar meu progresso<input type="range" min="0" max="100" step="5" value="${mine.progress}" data-c="prog" data-v="${k.id}"></label>` : ''}
@@ -235,18 +235,19 @@ const lvl = xp => Math.floor(xp / 100) + 1;
 function viewPrizes() {
   const adm = me.role === 'admin', none = Promise.resolve({ data: null });
   swr('prizes', async () => {
-    const [rw, rd, pt, xl, rs] = await Promise.all([
+    const [rw, rd, pt, xl, rs, ea] = await Promise.all([
       sb.from('rewards').select('*').order('cost'),
       sb.from('redemptions').select('*').order('created_at', { ascending: false }).limit(100),
       adm ? none : sb.rpc('my_points'),
-      adm ? none : sb.from('xp_log').select('title,xp,created_at').order('created_at', { ascending: false }).limit(10),
-      adm ? sb.from('redemptions').select('user_id,cost').in('status', ['pendente', 'entregue']) : none]);
+      adm ? none : sb.from('xp_log').select('title,points,created_at').gt('points', 0).order('created_at', { ascending: false }).limit(10),
+      adm ? sb.from('redemptions').select('user_id,cost').in('status', ['pendente', 'entregue']) : none,
+      adm ? sb.from('xp_log').select('user_id,points').gt('points', 0) : sb.from('xp_log').select('points').gt('points', 0)]);
     if (rw.error) { fail(rw.error); return; }
-    return { rewards: rw.data ?? [], reds: rd.data ?? [], pts: pt.data ?? 0, earned: xl.data ?? [], held: rs.data ?? [] };
-  }, ({ rewards, reds, pts, earned, held }) => {
+    return { rewards: rw.data ?? [], reds: rd.data ?? [], pts: pt.data ?? 0, earned: xl.data ?? [], held: rs.data ?? [], gained: ea.data ?? [] };
+  }, ({ rewards, reds, pts, earned, held, gained }) => {
     if (adm) {
       const pend = reds.filter(r => r.status === 'pendente'), hist = reds.filter(r => r.status !== 'pendente').slice(0, 20);
-      const reserved = id => held.filter(r => r.user_id === id).reduce((s, r) => s + r.cost, 0);
+      const reserved = id => held.filter(r => r.user_id === id).reduce((s, r) => s + r.cost, 0), won = id => gained.filter(r => r.user_id === id).reduce((s, r) => s + r.points, 0);
       shell(`<h2>Prêmios</h2><h3>Pedidos aguardando (${pend.length})</h3>
       ${pend.map(r => `<div class="card"><div class="row"><b>${who(r.user_id)}</b><b>${r.cost} pts</b></div><div>${esc(r.reward_title)}</div><div class="mut">${fmtDT(r.created_at)}</div><div class="row"><button class="gold" data-a="deliver" data-v="${r.id}">✔ Entregue</button><button class="danger" data-a="refuse" data-v="${r.id}">✖ Recusar</button></div></div>`).join('') || '<p class="mut">Nenhum pedido aguardando.</p>'}
       <h3>Prêmios cadastrados</h3>
@@ -255,14 +256,14 @@ function viewPrizes() {
         : `<div class="card"><div class="row"><b>${esc(r.title)}</b><span class="chip ${r.active ? '' : 'p-baixa'}">${r.active ? 'ativo' : 'pausado'}</span></div>${r.description ? `<p class="mut">${esc(r.description)}</p>` : ''}<div class="mut">${r.cost} pts · ${r.stock == null ? 'estoque ilimitado' : 'estoque ' + r.stock}${r.monthly_limit ? ` · ${r.monthly_limit} por mês` : ''}</div><button class="ghost" data-a="prizeedit" data-v="${r.id}">Editar</button><button class="ghost" data-a="ptoggle" data-v="${r.id}" data-on="${r.active}">${r.active ? 'Pausar' : 'Ativar'}</button><button class="danger" data-a="pdel" data-v="${r.id}">Excluir</button></div>`).join('')
         || '<p class="mut">Nenhum prêmio ainda. Ideias: 1 folga (2000 pts) · Entrar mais tarde (1000 pts) · Sair mais cedo · Vale-lanche · Escolher a música do dia.</p>'}
       <form data-f="prize" class="card"><h3>Novo prêmio</h3><input name="title" placeholder="Ex.: 1 folga" required maxlength="100"><textarea name="description" placeholder="Descrição (opcional)" maxlength="500"></textarea><div class="row"><input type="number" name="cost" min="1" max="1000000" placeholder="Pontos" required style="width:auto"><input type="number" name="stock" min="0" placeholder="Estoque (vazio = ilimitado)" style="width:auto"></div><input type="number" name="lim" min="1" max="31" placeholder="Limite por funcionário por mês (opcional)"><button class="gold">Criar prêmio</button></form>
-      <h3>Pontos da equipe</h3>${staff().map(p => `<div class="card row"><span>${esc(p.name)}</span><b>${p.xp - reserved(p.id)} pts</b></div>`).join('') || '<p class="mut">Sem funcionários.</p>'}
+      <h3>Pontos da equipe</h3>${staff().map(p => `<div class="card row"><span>${esc(p.name)}</span><b>${won(p.id) - reserved(p.id)} pts</b></div>`).join('') || '<p class="mut">Sem funcionários.</p>'}
       <h3>Histórico de pedidos</h3>${hist.map(r => `<div class="mut log">${fmtDT(r.created_at)} · ${who(r.user_id)} · ${esc(r.reward_title)} (${r.cost} pts) · ${STR[r.status]}${r.note ? ' — ' + esc(r.note) : ''}</div>`).join('') || '<p class="mut">Sem histórico.</p>'}`);
       return;
     }
-    const spent = me.xp - pts;
-    const extrato = [...earned.map(e => ({ d: e.created_at, t: `+${e.xp} · ${esc(e.title)}` })), ...reds.filter(r => ['pendente', 'entregue'].includes(r.status)).map(r => ({ d: r.created_at, t: `−${r.cost} · ${esc(r.reward_title)}` }))].sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, 12);
+    const gainedTotal = gained.reduce((s, r) => s + r.points, 0), spent = gainedTotal - pts;
+    const extrato = [...earned.map(e => ({ d: e.created_at, t: `+${e.points} · ${esc(e.title)}` })), ...reds.filter(r => ['pendente', 'entregue'].includes(r.status)).map(r => ({ d: r.created_at, t: `−${r.cost} · ${esc(r.reward_title)}` }))].sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, 12);
     shell(`<h2>Meus pontos</h2><div class="card stat big"><b>${pts}</b><span>pontos disponíveis</span></div>
-    <p class="mut">Nível ${lvl(me.xp)} · ${me.xp} pontos ganhos no total · ${spent} já usados em prêmios. Gastar pontos não diminui o seu nível.</p>
+    <p class="mut">Pontos ganhos no total: ${gainedTotal} · usados em prêmios: ${spent}. Cada tarefa vale os pontos que o admin definiu.</p><p class="mut">Nível ${lvl(me.xp)} · ${me.xp} XP (o XP é separado dos pontos e não diminui quando você troca pontos).</p>
     <h3>Prêmios</h3>
     ${rewards.filter(r => r.active).map(r => { const need = r.cost - pts, soldout = r.stock != null && r.stock < 1;
       return `<div class="card"><div class="row"><b>${esc(r.title)}</b><b>${r.cost} pts</b></div>${r.description ? `<p class="mut">${esc(r.description)}</p>` : ''}<div class="bar"><i style="width:${Math.min(100, Math.round(pts * 100 / r.cost))}%"></i></div><div class="mut">${r.stock != null ? (soldout ? 'esgotado · ' : `restam ${r.stock} · `) : ''}${r.monthly_limit ? `limite ${r.monthly_limit} por mês · ` : ''}${need > 0 ? `faltam ${need} pontos` : 'você já pode resgatar'}</div><button class="gold" data-a="redeem" data-v="${r.id}" data-t="${esc(r.title)}" data-cost="${r.cost}" ${need > 0 || soldout ? 'disabled' : ''}>${soldout ? 'Esgotado' : need > 0 ? 'Pontos insuficientes' : 'Resgatar'}</button></div>`; }).join('') || '<p class="mut">O admin ainda não cadastrou prêmios.</p>'}
@@ -301,8 +302,8 @@ function viewAdmin() {
   }, ({ log, routines, backup }) => shell(`<h2>Usuários</h2>${people.map(p => `<div class="card row"><span>${esc(p.name)} <span class="mut">@${esc(p.username)}</span> ${p.active ? '' : '<span class="chip p-urgente">inativo</span>'}</span>${p.id === me.id ? '' : `<span><button class="ghost" data-a="reset" data-v="${p.id}">Senha</button><button class="ghost" data-a="toggle" data-v="${p.id}" data-on="${p.active}">${p.active ? 'Desativar' : 'Ativar'}</button></span>`}</div>`).join('')}
   <form data-f="newuser" class="card"><h3>Novo usuário</h3><input name="name" placeholder="Nome" required maxlength="80"><input name="username" placeholder="usuário (letras e números)" required pattern="[A-Za-z0-9._\\-]{3,30}" autocapitalize="none"><input name="password" type="password" placeholder="Senha (mín. 8)" minlength="8" maxlength="72" required autocomplete="new-password"><button class="gold">Criar usuário</button></form>
   <h2>Rotinas</h2><p class="mut">Tarefas que se repetem. Elas nascem sozinhas, já atribuídas, nos dias marcados.</p>
-  ${routines.map(r => `<div class="card"><div class="row"><b>${esc(r.title)}</b><span class="chip ${r.active ? '' : 'p-baixa'}">${r.active ? 'ativa' : 'pausada'}</span></div><div class="mut">${r.weekdays.slice().sort().map(i => DAYS[i]).join(' ')} · ${PR[r.priority]}${r.estimated_minutes ? ` · ⏱ ${r.estimated_minutes} min` : ''} · ${r.assignees.map(id => who(id)).join(', ') || 'sem responsáveis'}</div><button class="ghost" data-a="rtoggle" data-v="${r.id}" data-on="${r.active}">${r.active ? 'Pausar' : 'Ativar'}</button><button class="danger" data-a="rdel" data-v="${r.id}">Excluir</button></div>`).join('') || '<p class="mut">Nenhuma rotina.</p>'}
-  <form data-f="routine" class="card"><h3>Nova rotina</h3><input name="title" placeholder="Título (ex.: Limpeza da bancada)" required maxlength="140"><textarea name="description" placeholder="Descrição (opcional)" maxlength="2000"></textarea><div class="row"><select name="priority" style="width:auto">${opts(PR, 'media')}</select><input type="number" name="est" min="5" max="1440" placeholder="Minutos (opcional)" style="width:auto"></div><p class="mut">Dias da semana</p><div>${DAYS.map((n, i) => `<label class="chk inline"><input type="checkbox" name="wd" value="${i}" ${i > 0 ? 'checked' : ''}>${n}</label>`).join('')}</div><p class="mut">Quem faz</p>${staff().map(p => `<label class="chk"><input type="checkbox" name="as" value="${p.id}">${esc(p.name)}</label>`).join('') || '<p class="mut">Crie usuários antes.</p>'}<button class="gold">Criar rotina</button></form>
+  ${routines.map(r => `<div class="card"><div class="row"><b>${esc(r.title)}</b><span class="chip ${r.active ? '' : 'p-baixa'}">${r.active ? 'ativa' : 'pausada'}</span></div><div class="mut">${r.weekdays.slice().sort().map(i => DAYS[i]).join(' ')} · ${PR[r.priority]}${r.estimated_minutes ? ` · ⏱ ${r.estimated_minutes} min` : ''}${r.points ? ` · 🏅 ${r.points} pts` : ''} · ${r.assignees.map(id => who(id)).join(', ') || 'sem responsáveis'}</div><button class="ghost" data-a="rtoggle" data-v="${r.id}" data-on="${r.active}">${r.active ? 'Pausar' : 'Ativar'}</button><button class="danger" data-a="rdel" data-v="${r.id}">Excluir</button></div>`).join('') || '<p class="mut">Nenhuma rotina.</p>'}
+  <form data-f="routine" class="card"><h3>Nova rotina</h3><input name="title" placeholder="Título (ex.: Limpeza da bancada)" required maxlength="140"><textarea name="description" placeholder="Descrição (opcional)" maxlength="2000"></textarea><div class="row"><select name="priority" style="width:auto">${opts(PR, 'media')}</select><input type="number" name="est" min="5" max="1440" placeholder="Minutos (opcional)" style="width:auto"></div><input type="number" name="pts" min="0" max="100000" placeholder="Pontos de cada tarefa gerada (opcional)"><p class="mut">Dias da semana</p><div>${DAYS.map((n, i) => `<label class="chk inline"><input type="checkbox" name="wd" value="${i}" ${i > 0 ? 'checked' : ''}>${n}</label>`).join('')}</div><p class="mut">Quem faz</p>${staff().map(p => `<label class="chk"><input type="checkbox" name="as" value="${p.id}">${esc(p.name)}</label>`).join('') || '<p class="mut">Crie usuários antes.</p>'}<button class="gold">Criar rotina</button></form>
   <form data-f="hours" class="card"><h3>Horário e alertas</h3><div class="row"><label>Abre <input type="time" name="o" value="${cfg.open}" required></label><label>Fecha <input type="time" name="c" value="${cfg.close}" required></label></div><div class="row"><label>Alerta: tarefa parada (min)<input type="number" name="st" min="15" max="1440" value="${cfg.stall}" required></label><label>Alerta: não iniciada após (min)<input type="number" name="idl" min="10" max="600" value="${cfg.idle}" required></label></div><p class="mut">Fora do horário os funcionários não veem tarefas. Ao fechar, as não concluídas voltam para você atribuir de novo. Você recebe um aviso quando uma tarefa fica parada ou não é iniciada.</p><button class="gold">Salvar</button><button type="button" class="ghost" data-a="recall">Recolher tarefas agora</button></form>
   <div class="card"><h3>Cópia de segurança</h3><p class="mut">O sistema guarda uma cópia por dia (últimos 14 dias). ${backup ? `Última: ${fmtDT(backup.taken_at)} (${backup.size_kb} KB).` : 'Ainda não há cópia.'}</p><button class="gold" data-a="backup">⬇ Baixar cópia agora</button></div>
   <h3>Atividade (últimas 40)</h3>${log.map(l => `<div class="mut log">${fmtAudit(l)}</div>`).join('')}`));
@@ -314,12 +315,12 @@ function download(name, text, type) {
 }
 async function exportCsv() {
   const [a, b] = monthRange();
-  const { data, error } = await sb.from('xp_log').select('created_at,title,priority,rating,minutes,on_time,xp,user_id,streak').gte('created_at', a).lt('created_at', b).order('created_at');
+  const { data, error } = await sb.from('xp_log').select('created_at,title,priority,rating,minutes,on_time,xp,points,user_id,streak').gte('created_at', a).lt('created_at', b).order('created_at');
   if (error) return fail(error);
   const nm = id => people.find(p => p.id === id)?.name ?? '';
   const safe = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };   // evita fórmula maliciosa na planilha
-  const rows = [['Data', 'Tarefa', 'Prioridade', 'Funcionário', 'Nota', 'Minutos', 'No prazo', 'XP', 'Sequência (dias)'],
-    ...data.map(x => [new Date(x.created_at).toLocaleDateString('pt-BR'), x.title, PR[x.priority] ?? x.priority, nm(x.user_id), x.rating, x.minutes, x.on_time ? 'Sim' : 'Não', x.xp, x.streak ?? 0])];
+  const rows = [['Data', 'Tarefa', 'Prioridade', 'Funcionário', 'Nota', 'Minutos', 'No prazo', 'XP', 'Pontos', 'Sequência (dias)'],
+    ...data.map(x => [new Date(x.created_at).toLocaleDateString('pt-BR'), x.title, PR[x.priority] ?? x.priority, nm(x.user_id), x.rating, x.minutes, x.on_time ? 'Sim' : 'Não', x.xp, x.points ?? 0, x.streak ?? 0])];
   download(`pulsetasks-${month}.csv`, '\ufeff' + rows.map(r => r.map(safe).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
 }
 async function downloadBackup() {
@@ -441,7 +442,7 @@ document.addEventListener('submit', async e => {
       if (error) return loginView('Usuário ou senha inválidos.');
       boot();
     } else if (k === 'new') {
-      const { error } = await sb.from('tasks').insert({ title: d.get('title').trim(), description: d.get('description').trim() || null, priority: d.get('priority'), due_date: d.get('due_date') || null, estimated_minutes: d.get('est') ? +d.get('est') : null });
+      const { error } = await sb.from('tasks').insert({ title: d.get('title').trim(), description: d.get('description').trim() || null, priority: d.get('priority'), due_date: d.get('due_date') || null, estimated_minutes: d.get('est') ? +d.get('est') : null, points: d.get('pts') ? +d.get('pts') : 0 });
       if (error) return fail(error);
       closeModal(); toast('Tarefa criada'); dirty(); go('tasks');
     } else if (k === 'assign') {
@@ -459,12 +460,12 @@ document.addEventListener('submit', async e => {
     } else if (k === 'newuser') {
       if (await adminFn({ action: 'create', name: d.get('name'), username: d.get('username'), password: d.get('password') })) { toast('Usuário criado'); dirty(); go('admin'); }
     } else if (k === 'edit') {
-      const { error } = await sb.from('tasks').update({ title: d.get('title').trim(), description: d.get('description').trim() || null, priority: d.get('priority'), due_date: d.get('due_date') || null, estimated_minutes: d.get('est') ? +d.get('est') : null }).eq('id', id);
+      const { error } = await sb.from('tasks').update({ title: d.get('title').trim(), description: d.get('description').trim() || null, priority: d.get('priority'), due_date: d.get('due_date') || null, estimated_minutes: d.get('est') ? +d.get('est') : null, points: d.get('pts') ? +d.get('pts') : 0 }).eq('id', id);
       if (error) return fail(error);
       editId = null; toast('Tarefa atualizada'); dirty(); viewDetail(id);
     } else if (k === 'routine') {
       const wd = d.getAll('wd').map(Number); if (!wd.length) return toast('Marque pelo menos um dia da semana.');
-      const { error } = await sb.from('routines').insert({ title: d.get('title').trim(), description: d.get('description').trim() || null, priority: d.get('priority'), estimated_minutes: d.get('est') ? +d.get('est') : null, weekdays: wd, assignees: d.getAll('as') });
+      const { error } = await sb.from('routines').insert({ title: d.get('title').trim(), description: d.get('description').trim() || null, priority: d.get('priority'), estimated_minutes: d.get('est') ? +d.get('est') : null, points: d.get('pts') ? +d.get('pts') : 0, weekdays: wd, assignees: d.getAll('as') });
       if (error) return fail(error);
       await sb.rpc('tick');   // gera já a tarefa de hoje, sem esperar o agendador
       toast('Rotina criada'); dirty(); viewAdmin();

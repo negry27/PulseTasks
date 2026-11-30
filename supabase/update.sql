@@ -660,3 +660,69 @@ end $$;
 
 revoke execute on function public.points_balance(uuid), public.my_points(), public.redeem_reward(uuid), public.cancel_redemption(uuid), public.decide_redemption(uuid,text,text) from public, anon, authenticated;
 grant execute on function public.my_points(), public.redeem_reward(uuid), public.cancel_redemption(uuid), public.decide_redemption(uuid,text,text) to authenticated;
+
+-- ===================== v8: pontos separados do XP; cada tarefa vale os pontos definidos pelo admin =====================
+alter table public.tasks add column if not exists points int not null default 0 check (points between 0 and 100000);
+alter table public.routines add column if not exists points int not null default 0 check (points between 0 and 100000);
+alter table public.xp_log add column if not exists points int not null default 0;
+
+create or replace function public.guard_points() returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  if new.points is distinct from old.points and coalesce(current_setting('app.recall', true),'')<>'1' and not is_admin() then
+    raise exception 'Apenas o administrador define os pontos da tarefa';
+  end if;
+  return new;
+end $$;
+drop trigger if exists a_points on public.tasks;
+create trigger a_points before update on public.tasks for each row execute function public.guard_points();
+
+create or replace function public.copy_routine_points() returns trigger language plpgsql security definer set search_path=public as $$
+begin
+  if new.routine_id is not null and new.points = 0 then new.points := coalesce((select points from routines where id=new.routine_id),0); end if;
+  return new;
+end $$;
+drop trigger if exists a_routine_points on public.tasks;
+create trigger a_routine_points before insert on public.tasks for each row execute function public.copy_routine_points();
+
+create or replace function public.points_balance(p_user uuid) returns int language sql stable security definer set search_path=public as $$
+  select coalesce((select sum(points) from xp_log where user_id=p_user),0)::int
+       - coalesce((select sum(cost) from redemptions where user_id=p_user and status in ('pendente','entregue')),0)::int $$;
+
+create or replace function public.after_task_update() returns trigger language plpgsql security definer set search_path=public as $$
+declare a record; base int; ratio numeric; tf numeric; qf numeric; lk numeric; sf numeric; sp int; mins numeric; pts int; ontime boolean; ldate date; vdate date; tzn text;
+begin
+  if new.status='concluida' and old.status<>'concluida' then
+    insert into notifications(user_id,title,body)
+    select id,'Tarefa concluída: validar',new.title from profiles where role='admin' and active and id is distinct from auth.uid();
+  end if;
+  if new.validated and not old.validated then
+    select s.tz into tzn from app_settings s limit 1;
+    base := case new.priority when 'baixa' then 10 when 'media' then 20 when 'alta' then 40 else 60 end;
+    mins := work_minutes(new.started_at, new.completed_at);
+    ldate := (new.completed_at at time zone tzn)::date;
+    vdate := (now() at time zone tzn)::date;
+    if new.estimated_minutes is not null then
+      ratio := mins / new.estimated_minutes;
+      tf := case when ratio<=0.8 then 1.3 when ratio<=1.0 then 1.15 when ratio<=1.25 then 1.0 when ratio<=1.5 then 0.8 else 0.6 end;
+      ontime := ratio<=1.0;
+    elsif new.due_date is not null then
+      ontime := ldate<=new.due_date;
+      tf := case when ontime then 1.15 else greatest(0.5, 1.0 - 0.1*(ldate-new.due_date)) end;
+    else tf := 1.0; ontime := true; end if;
+    qf := case new.rating when 1 then 0.4 when 2 then 0.7 when 3 then 1.0 when 4 then 1.2 else 1.5 end;
+    for a in select ta.user_id from task_assignees ta join profiles p on p.id=ta.user_id where ta.task_id=new.id and p.role='user' loop
+      lk := round((0.9 + random()*0.2)::numeric, 2);
+      sp := user_streak(a.user_id, vdate - 1);
+      sf := 1 + least(0.25, 0.05*sp);
+      pts := greatest(1, round(base*tf*qf*lk*sf)::int);
+      update profiles set xp=xp+pts where id=a.user_id;
+      insert into xp_log(user_id,task_id,xp,points,reason,rating,minutes,on_time,priority,title,time_factor,quality_factor,luck,streak,streak_factor)
+        values(a.user_id,new.id,pts,new.points,'Tarefa validada',new.rating,round(mins)::int,ontime,new.priority,new.title,tf,qf,lk,sp,sf);
+      insert into notifications(user_id,title,body) values(a.user_id,'Tarefa validada',
+        '+'||pts||' XP'||case when new.points>0 then ' e +'||new.points||' pontos' else '' end||' (nota '||new.rating||'/5): '||new.title||case when sp>0 then ' · sequência de '||sp||' dia(s)' else '' end);
+    end loop;
+  end if;
+  return null;
+end $$;
+
+revoke execute on function public.guard_points(), public.copy_routine_points() from public, anon, authenticated;
