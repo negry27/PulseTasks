@@ -48,6 +48,25 @@ Sem build, sem npm: o GitHub Pages serve os arquivos direto, igual ao app de or�
 - **Funcionário:** tela individual. Vê só as tarefas atribuídas a ele (e só das 06:00 às 20:00), **inicia**, ajusta o progresso, comenta/avisa impedimento e **conclui a própria parte**. Não cria tarefa, não vê colegas nem o desempenho deles.
 - **Tarefa em equipe:** o status é da tarefa. Ela só vira "concluída" quando todos os responsáveis concluem a parte deles. O painel conta **tarefas**, não funcionários (1 tarefa com 5 pessoas = 1 tarefa; cada um recebe o próprio XP).
 
+## Recursos extras (v6)
+- **Devolver para refazer:** o admin devolve uma tarefa concluída com um motivo; ela volta a "em andamento", o progresso zera e a equipe é avisada.
+- **Editar tarefa:** título, descrição, prioridade, prazo e tempo estimado (enquanto não validada).
+- **Rotinas:** tarefas que se repetem nos dias marcados, já atribuídas. Rotinas de dias anteriores que não foram feitas expiram; as concluídas aguardando validação ficam.
+- **Alertas:** o admin recebe aviso de tarefa parada (padrão 120 min sem atividade) e de tarefa não iniciada (padrão 60 min após a abertura). Configurável em Admin.
+- **Fotos de comprovação:** até 6 por tarefa e por funcionário, reduzidas no celular (máx. 1280 px, 2 MB). Só o admin e quem enviou veem. Ao excluir a tarefa pelo app, as fotos são apagadas.
+- **Cópia de segurança:** uma por dia às 03:00 (guarda 14 dias) + botão "Baixar cópia agora" (JSON). A cópia diária fica no mesmo projeto; baixe uma de vez em quando e guarde fora.
+- **Planilha do mês (CSV) e Imprimir/PDF** na aba Desempenho (admin).
+- **Sequência de dias:** cada dia seguido com tarefa no prazo dá +5% de XP (máx. +25%); domingo não quebra. Conquistas na tela do funcionário.
+- **Trocar a própria senha** na aba Desempenho.
+- **Não incluído:** aviso push no celular às 06:00 (precisa de servidor de push e testes em aparelhos).
+
+## Pontos e prêmios (v7)
+- **Pontos = XP ganho.** O funcionário gasta pontos em prêmios; o **nível não cai** (ele é baseado no total ganho).
+- **Admin** (aba Prêmios): cria prêmios com preço em pontos, estoque (vazio = ilimitado) e limite por funcionário por mês; pausa, edita e exclui; vê os pedidos e marca **Entregue** ou **Recusar** (a recusa devolve os pontos e o estoque). Vê também o saldo de cada funcionário.
+- **Funcionário** (aba Prêmios): vê os pontos disponíveis, os prêmios com barra de progresso, resgata quando tem pontos e acompanha os pedidos (pode cancelar enquanto aguardando). Extrato com ganhos e gastos.
+- Ao resgatar, o admin recebe um aviso com o nome, o prêmio e o custo; o funcionário é avisado da entrega ou da recusa.
+- Os pontos de um pedido aguardando ou entregue ficam reservados; não dá para gastar o mesmo ponto duas vezes. Excluir um prêmio mantém o histórico dos pedidos.
+
 ## O que fica salvo
 Tudo no Supabase: tarefas, atribuições, progresso, comentários, impedimentos, avisos, XP (com nota/tempo/fatores) e atividade. Nada fica só no celular.
 No plano Free, confira em Database → Backups se há backup e lembre que projetos sem uso podem ser pausados.

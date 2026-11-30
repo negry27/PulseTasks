@@ -7,7 +7,7 @@ h1{margin:0;font-size:1.3rem}h1 span{color:var(--gold)}h2,h3{margin:.6rem 0}
 .me{font-size:.8rem;color:var(--mut)}
 main{max-width:760px;margin:0 auto;padding:14px 14px 90px}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#101013;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;background:none;border:0;color:var(--mut);padding:14px 2px;font-size:.72rem}
+nav button{flex:1;background:none;border:0;color:var(--mut);padding:14px 1px;font-size:.66rem}
 nav button.on{color:var(--gold);border-top:2px solid var(--gold)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
 .card[data-a]{cursor:pointer}.card.new{border-color:var(--gold)}
@@ -30,3 +30,10 @@ button.ghost{background:none}button.danger{background:none;color:var(--bad);bord
 #toast.show{opacity:1}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}.modal form{width:100%;max-width:460px;margin:0}
 .warn{border-color:var(--gold);color:var(--gold)}.valid{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}.thumbs img{width:96px;height:96px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}.thumbs small{display:block;color:var(--mut);font-size:.7rem}
+label.btn{display:inline-block;background:#1d1d22;border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer}
+.badges{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.badge{padding:10px;border:1px solid var(--line);border-radius:12px;opacity:.45;filter:grayscale(1);font-size:.85rem}.badge.on{opacity:1;filter:none;border-color:var(--gold)}
+.chk.inline{display:inline-block;margin-right:8px}
+@media print{header,nav,button,input,select,form,.modal,#toast{display:none!important}body{background:#fff;color:#000}.card{border:1px solid #999;break-inside:avoid;background:#fff}.stat b{color:#000}.bar{display:none}main{padding:0;max-width:none}.mut{color:#444}}
+.stat.big b{font-size:2.8rem}
+button:disabled{opacity:.45;cursor:not-allowed}
