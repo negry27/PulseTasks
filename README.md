@@ -65,7 +65,7 @@ Sem build, sem npm: o GitHub Pages serve os arquivos direto, igual ao app de or�
 - **Admin** (aba Prêmios): cria prêmios com preço em pontos, estoque (vazio = ilimitado) e limite por funcionário por mês; pausa, edita e exclui; vê os pedidos e marca **Entregue** ou **Recusar** (a recusa devolve os pontos e o estoque). Vê também o saldo de cada funcionário.
 - **Funcionário** (aba Prêmios): vê os pontos disponíveis, os prêmios com barra de progresso, resgata quando tem pontos e acompanha os pedidos (pode cancelar enquanto aguardando). Extrato com ganhos e gastos.
 - Ao resgatar, o admin recebe um aviso com o nome, o prêmio e o custo; o funcionário é avisado da entrega ou da recusa.
-- Em tarefa com vários responsáveis, cada um recebe os pontos completos da tarefa. Os pontos de um pedido aguardando ou entregue ficam reservados; não dá para gastar o mesmo ponto duas vezes. Excluir um prêmio mantém o histórico dos pedidos.
+- Em tarefa com vários responsáveis, cada um recebe os pontos completos da tarefa. **Reservados × usados:** ao pedir um prêmio os pontos saem do saldo e ficam *reservados*; quando o admin marca **Entregue**, viram *usados*; se o admin recusar ou o funcionário cancelar, *voltam*. A tela do funcionário mostra Ganhos, Reservados e Usados, e o extrato registra cada movimento. Os pontos de um pedido aguardando ou entregue ficam fora do saldo; não dá para gastar o mesmo ponto duas vezes. Excluir um prêmio mantém o histórico dos pedidos.
 
 ## O que fica salvo
 Tudo no Supabase: tarefas, atribuições, progresso, comentários, impedimentos, avisos, XP (com nota/tempo/fatores) e atividade. Nada fica só no celular.

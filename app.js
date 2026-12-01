@@ -229,7 +229,7 @@ async function showPerfUser(uid) {
 }
 
 let editPrize = null, pending = 0;
-const STR = { pendente: '⏳ Aguardando o admin', entregue: '✔ Entregue', recusado: '✖ Recusado', cancelado: 'Cancelado' };
+const STR = { pendente: '⏳ Aguardando o admin · pontos reservados', entregue: '✔ Entregue · pontos usados', recusado: '✖ Recusado · pontos devolvidos', cancelado: 'Cancelado · pontos devolvidos' };
 const lvl = xp => Math.floor(xp / 100) + 1;
 
 function viewPrizes() {
@@ -240,14 +240,14 @@ function viewPrizes() {
       sb.from('redemptions').select('*').order('created_at', { ascending: false }).limit(100),
       adm ? none : sb.rpc('my_points'),
       adm ? none : sb.from('xp_log').select('title,points,created_at').gt('points', 0).order('created_at', { ascending: false }).limit(10),
-      adm ? sb.from('redemptions').select('user_id,cost').in('status', ['pendente', 'entregue']) : none,
+      adm ? sb.from('redemptions').select('user_id,cost,status').in('status', ['pendente', 'entregue']) : sb.from('redemptions').select('cost,status').in('status', ['pendente', 'entregue']),
       adm ? sb.from('xp_log').select('user_id,points').gt('points', 0) : sb.from('xp_log').select('points').gt('points', 0)]);
     if (rw.error) { fail(rw.error); return; }
     return { rewards: rw.data ?? [], reds: rd.data ?? [], pts: pt.data ?? 0, earned: xl.data ?? [], held: rs.data ?? [], gained: ea.data ?? [] };
   }, ({ rewards, reds, pts, earned, held, gained }) => {
     if (adm) {
       const pend = reds.filter(r => r.status === 'pendente'), hist = reds.filter(r => r.status !== 'pendente').slice(0, 20);
-      const reserved = id => held.filter(r => r.user_id === id).reduce((s, r) => s + r.cost, 0), won = id => gained.filter(r => r.user_id === id).reduce((s, r) => s + r.points, 0);
+      const usedBy = id => held.filter(r => r.user_id === id && r.status === 'entregue').reduce((s, r) => s + r.cost, 0), resBy = id => held.filter(r => r.user_id === id && r.status === 'pendente').reduce((s, r) => s + r.cost, 0), won = id => gained.filter(r => r.user_id === id).reduce((s, r) => s + r.points, 0);
       shell(`<h2>Prêmios</h2><h3>Pedidos aguardando (${pend.length})</h3>
       ${pend.map(r => `<div class="card"><div class="row"><b>${who(r.user_id)}</b><b>${r.cost} pts</b></div><div>${esc(r.reward_title)}</div><div class="mut">${fmtDT(r.created_at)}</div><div class="row"><button class="gold" data-a="deliver" data-v="${r.id}">✔ Entregue</button><button class="danger" data-a="refuse" data-v="${r.id}">✖ Recusar</button></div></div>`).join('') || '<p class="mut">Nenhum pedido aguardando.</p>'}
       <h3>Prêmios cadastrados</h3>
@@ -256,14 +256,14 @@ function viewPrizes() {
         : `<div class="card"><div class="row"><b>${esc(r.title)}</b><span class="chip ${r.active ? '' : 'p-baixa'}">${r.active ? 'ativo' : 'pausado'}</span></div>${r.description ? `<p class="mut">${esc(r.description)}</p>` : ''}<div class="mut">${r.cost} pts · ${r.stock == null ? 'estoque ilimitado' : 'estoque ' + r.stock}${r.monthly_limit ? ` · ${r.monthly_limit} por mês` : ''}</div><button class="ghost" data-a="prizeedit" data-v="${r.id}">Editar</button><button class="ghost" data-a="ptoggle" data-v="${r.id}" data-on="${r.active}">${r.active ? 'Pausar' : 'Ativar'}</button><button class="danger" data-a="pdel" data-v="${r.id}">Excluir</button></div>`).join('')
         || '<p class="mut">Nenhum prêmio ainda. Ideias: 1 folga (2000 pts) · Entrar mais tarde (1000 pts) · Sair mais cedo · Vale-lanche · Escolher a música do dia.</p>'}
       <form data-f="prize" class="card"><h3>Novo prêmio</h3><input name="title" placeholder="Ex.: 1 folga" required maxlength="100"><textarea name="description" placeholder="Descrição (opcional)" maxlength="500"></textarea><div class="row"><input type="number" name="cost" min="1" max="1000000" placeholder="Pontos" required style="width:auto"><input type="number" name="stock" min="0" placeholder="Estoque (vazio = ilimitado)" style="width:auto"></div><input type="number" name="lim" min="1" max="31" placeholder="Limite por funcionário por mês (opcional)"><button class="gold">Criar prêmio</button></form>
-      <h3>Pontos da equipe</h3>${staff().map(p => `<div class="card row"><span>${esc(p.name)}</span><b>${won(p.id) - reserved(p.id)} pts</b></div>`).join('') || '<p class="mut">Sem funcionários.</p>'}
+      <h3>Pontos da equipe</h3>${staff().map(p => `<div class="card"><div class="row"><span>${esc(p.name)}</span><b>${won(p.id) - usedBy(p.id) - resBy(p.id)} pts</b></div><div class="mut">ganhou ${won(p.id)} · usou ${usedBy(p.id)} · reservado ${resBy(p.id)}</div></div>`).join('') || '<p class="mut">Sem funcionários.</p>'}
       <h3>Histórico de pedidos</h3>${hist.map(r => `<div class="mut log">${fmtDT(r.created_at)} · ${who(r.user_id)} · ${esc(r.reward_title)} (${r.cost} pts) · ${STR[r.status]}${r.note ? ' — ' + esc(r.note) : ''}</div>`).join('') || '<p class="mut">Sem histórico.</p>'}`);
       return;
     }
-    const gainedTotal = gained.reduce((s, r) => s + r.points, 0), spent = gainedTotal - pts;
-    const extrato = [...earned.map(e => ({ d: e.created_at, t: `+${e.points} · ${esc(e.title)}` })), ...reds.filter(r => ['pendente', 'entregue'].includes(r.status)).map(r => ({ d: r.created_at, t: `−${r.cost} · ${esc(r.reward_title)}` }))].sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, 12);
+    const gainedTotal = gained.reduce((s, r) => s + r.points, 0), used = held.filter(r => r.status === 'entregue').reduce((s, r) => s + r.cost, 0), reserved = held.filter(r => r.status === 'pendente').reduce((s, r) => s + r.cost, 0);
+    const extrato = [...earned.map(e => ({ d: e.created_at, t: `+${e.points} · ${esc(e.title)}` })), ...reds.map(r => ({ d: r.decided_at ?? r.created_at, t: r.status === 'pendente' ? `−${r.cost} · ${esc(r.reward_title)} · reservado (aguardando o admin)` : r.status === 'entregue' ? `−${r.cost} · ${esc(r.reward_title)} · usado (entregue)` : `+${r.cost} · ${esc(r.reward_title)} · devolvido (${r.status === 'recusado' ? 'pedido recusado' : 'pedido cancelado'})` }))].sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, 15);
     shell(`<h2>Meus pontos</h2><div class="card stat big"><b>${pts}</b><span>pontos disponíveis</span></div>
-    <p class="mut">Pontos ganhos no total: ${gainedTotal} · usados em prêmios: ${spent}. Cada tarefa vale os pontos que o admin definiu.</p><p class="mut">Nível ${lvl(me.xp)} · ${me.xp} XP (o XP é separado dos pontos e não diminui quando você troca pontos).</p>
+    <div class="grid"><div class="card stat"><b>${gainedTotal}</b><span>Ganhos</span></div><div class="card stat"><b>${reserved}</b><span>Reservados (aguardando)</span></div><div class="card stat"><b>${used}</b><span>Usados (entregues)</span></div></div><p class="mut">Ao pedir um prêmio, os pontos saem do saldo e ficam reservados. Quando o admin entrega, viram usados. Se ele recusar ou você cancelar, voltam. Cada tarefa vale os pontos que o admin definiu.</p><p class="mut">Nível ${lvl(me.xp)} · ${me.xp} XP (o XP é separado dos pontos e não diminui quando você troca pontos).</p>
     <h3>Prêmios</h3>
     ${rewards.filter(r => r.active).map(r => { const need = r.cost - pts, soldout = r.stock != null && r.stock < 1;
       return `<div class="card"><div class="row"><b>${esc(r.title)}</b><b>${r.cost} pts</b></div>${r.description ? `<p class="mut">${esc(r.description)}</p>` : ''}<div class="bar"><i style="width:${Math.min(100, Math.round(pts * 100 / r.cost))}%"></i></div><div class="mut">${r.stock != null ? (soldout ? 'esgotado · ' : `restam ${r.stock} · `) : ''}${r.monthly_limit ? `limite ${r.monthly_limit} por mês · ` : ''}${need > 0 ? `faltam ${need} pontos` : 'você já pode resgatar'}</div><button class="gold" data-a="redeem" data-v="${r.id}" data-t="${esc(r.title)}" data-cost="${r.cost}" ${need > 0 || soldout ? 'disabled' : ''}>${soldout ? 'Esgotado' : need > 0 ? 'Pontos insuficientes' : 'Resgatar'}</button></div>`; }).join('') || '<p class="mut">O admin ainda não cadastrou prêmios.</p>'}
